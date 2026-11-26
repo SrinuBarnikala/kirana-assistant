@@ -1,0 +1,151 @@
+/* layout.css — app shell, header, bottom navigation, sheets, dialogs, toasts */
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 560px;              /* phone-shaped column on big screens */
+  margin: 0 auto;
+  background: var(--bg);
+  position: relative;
+}
+
+.app-header {
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--tap) 1fr var(--tap);
+  align-items: center;
+  gap: .25rem;
+  padding: env(safe-area-inset-top) .4rem 0;
+  min-height: calc(3.2rem + env(safe-area-inset-top));
+  background: var(--green);
+  color: #fff;
+}
+.app-header h1 { font-size: 1.15rem; font-weight: 700; text-align: center; line-height: 1.3; }
+.header-side { display: flex; }
+.header-side.right { justify-content: flex-end; }
+
+.banner {
+  flex: none;
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .5rem .9rem;
+  background: var(--orange-soft);
+  color: #6b3205;
+  font-size: .9rem;
+  border-bottom: 1px solid #f1cf9f;
+}
+
+.view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: .75rem .75rem 1rem;
+}
+
+/* the bill screen scrolls its list and keeps the totals pinned above the navigation */
+body[data-screen="bill"] .view {
+  display: flex; flex-direction: column; padding: 0; overflow: hidden;
+}
+.bill-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: .75rem .75rem 1rem; }
+
+.nav {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -2px 8px rgba(20, 40, 28, .08);
+}
+.nav-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem;
+  min-height: var(--nav-h);
+  padding: .35rem .25rem;
+  border: 0; background: transparent;
+  color: var(--muted);
+  font-size: .85rem; font-weight: 600;
+  line-height: 1.3;
+}
+.nav-btn .ico { width: 1.7rem; height: 1.7rem; }
+.nav-btn.active { color: var(--green); background: var(--green-soft); }
+.nav-btn.active span:last-child { font-weight: 800; }
+
+/* ---- sheets (full-height panels sliding over the app) ---- */
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(10, 20, 14, .45);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.sheet {
+  width: 100%; max-width: 560px;
+  max-height: 96dvh; height: 96dvh;
+  display: flex; flex-direction: column;
+  background: var(--bg);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, .25);
+  animation: sheet-up .18s ease-out;
+}
+.sheet-backdrop.picker .sheet { height: 92dvh; }
+.sheet-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .5rem .5rem .5rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 22px 22px 0 0;
+}
+.sheet-head h2 { font-size: 1.2rem; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: .9rem .9rem 1.2rem; display: flex; flex-direction: column; gap: .8rem; }
+.sheet-foot {
+  flex: none; display: flex; gap: .6rem;
+  padding: .7rem .9rem calc(.7rem + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--line);
+}
+.sheet-foot .btn { flex: 1; }
+.sheet-foot .btn-primary { flex: 2; }
+.sheet-note { color: var(--muted); font-size: .95rem; }
+
+/* ---- dialogs ---- */
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(10, 20, 14, .55);
+  display: flex; align-items: center; justify-content: center; padding: 1rem;
+}
+.dialog {
+  width: 100%; max-width: 420px;
+  background: var(--surface); border-radius: 20px; padding: 1.2rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .3);
+  display: flex; flex-direction: column; gap: .8rem;
+}
+.dialog h3 { font-size: 1.2rem; }
+.dialog p { font-size: 1.05rem; white-space: pre-line; }
+.dialog-actions { display: flex; gap: .6rem; margin-top: .3rem; }
+.dialog-actions .btn { flex: 1; }
+
+/* ---- toasts ---- */
+#toast-host {
+  position: fixed; left: 0; right: 0; z-index: 90;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + .6rem);
+  display: flex; justify-content: center; padding: 0 .75rem; pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  max-width: 540px; width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  background: #1f2a24; color: #fff;
+  padding: .8rem 1rem; border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .3);
+  font-size: 1rem;
+  animation: sheet-up .15s ease-out;
+}
+.toast.warn { background: #7a3a06; }
+.toast-action {
+  flex: none; border: 0; background: rgba(255, 255, 255, .18); color: #fff;
+  padding: .5rem .9rem; border-radius: 10px; font-weight: 700; min-height: 2.6rem;
+}
+/* when a sheet is open, toasts sit above it */
+body:has(.sheet-backdrop) #toast-host { bottom: calc(5.5rem + env(safe-area-inset-bottom)); z-index: 95; }
+
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }

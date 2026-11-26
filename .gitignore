@@ -1,0 +1,17 @@
+# local deploy copy + hosting links (regenerate by copying files; never publish tokens)
+deploy/
+.vercel/
+.netlify/
+.env
+.env.*
+
+# dependencies / tooling
+node_modules/
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

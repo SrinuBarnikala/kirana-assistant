@@ -1,0 +1,10 @@
+{
+  "name": "kirana-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Telugu Kirana Assistant - offline-first PWA (no runtime dependencies; package.json exists only to run tests with `npm test`)",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

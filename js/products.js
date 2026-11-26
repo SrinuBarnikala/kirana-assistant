@@ -1,0 +1,167 @@
+// products.js — product data model, validation and CRUD. No DOM.
+
+import * as storage from './storage.js';
+import { uid, nowISO, normalizeText, phraseScore } from './utils.js';
+import { PRICING_TYPES, UNITS, baseUnitFor } from './pricing.js';
+
+const BASE_QTY = { weight: 1000000, volume: 1000000, piece: 1000, fixed: 1000, variants: 1000 };
+
+/**
+ * Product shape (all prices in paise, quantities in base units — see pricing.js):
+ * { id, name, nameTe, nameEn, aliases[], pricing, basePrice, baseQty, baseUnit,
+ *   variants:[{id,name,qty,unit,price}], active, createdAt, updatedAt, lastUsedAt, useCount }
+ */
+
+/** Returns a list of problems (Telugu messages). Empty list = valid. Used for forms AND restore validation. */
+export function validateProduct(p) {
+  const errors = [];
+  if (!p || typeof p !== 'object') return ['వస్తువు సమాచారం సరిగా లేదు'];
+  if (typeof p.id !== 'string' || !p.id) errors.push('id లేదు');
+  if (typeof p.name !== 'string' || !p.name.trim()) errors.push('వస్తువు పేరు రాయండి');
+  if (!PRICING_TYPES.includes(p.pricing)) errors.push('ధర రకం సరిగా లేదు');
+  if (!Array.isArray(p.aliases) || p.aliases.some((a) => typeof a !== 'string')) errors.push('ఇతర పేర్లు సరిగా లేవు');
+  if (!Array.isArray(p.variants)) errors.push('సైజుల జాబితా సరిగా లేదు');
+  if (errors.length) return errors;
+
+  if (p.pricing !== 'variants') {
+    if (!Number.isInteger(p.basePrice) || p.basePrice <= 0) errors.push('ధర రాయండి');
+    if (!Number.isInteger(p.baseQty) || p.baseQty <= 0) errors.push('కొలత సరిగా లేదు');
+  } else if (p.variants.length === 0) {
+    errors.push('కనీసం ఒక సైజు/ప్యాకెట్ జోడించండి');
+  }
+  const seen = new Set();
+  for (const v of p.variants) {
+    if (!v || typeof v.id !== 'string' || !v.id || seen.has(v.id)) { errors.push('సైజు సరిగా లేదు'); continue; }
+    seen.add(v.id);
+    if (!Number.isInteger(v.price) || v.price <= 0) errors.push('ప్రతి సైజుకు ధర రాయండి');
+    if (v.unit != null && v.unit !== '' && !UNITS[v.unit]) errors.push('సైజు యూనిట్ సరిగా లేదు');
+    if (v.qty != null && v.qty !== 0 && (!Number.isInteger(v.qty) || v.qty < 0)) errors.push('సైజు పరిమాణం సరిగా లేదు');
+  }
+  if (typeof p.active !== 'boolean') errors.push('active సరిగా లేదు');
+  return errors;
+}
+
+/**
+ * Turn form input into a complete product. `existing` keeps id/createdAt/usage stats.
+ * input: { nameTe, nameEn, aliases (array or comma string), pricing, price (paise), variants[], active }
+ * returns { ok, product } or { ok:false, errors }
+ */
+export function buildProduct(input, existing = null) {
+  const nameTe = (input.nameTe || '').trim();
+  const nameEn = (input.nameEn || '').trim();
+  const aliases = (Array.isArray(input.aliases) ? input.aliases : String(input.aliases || '').split(/[,،\n;]/))
+    .map((a) => a.trim()).filter(Boolean);
+  const pricing = input.pricing;
+  const now = nowISO();
+  const product = {
+    id: existing ? existing.id : uid(),
+    name: nameTe || nameEn,
+    nameTe, nameEn,
+    aliases: [...new Set(aliases)],
+    pricing,
+    basePrice: pricing === 'variants' ? 0 : input.price,
+    baseQty: BASE_QTY[pricing] || 1000,
+    baseUnit: baseUnitFor(pricing),
+    variants: (input.variants || []).map((v) => ({
+      id: v.id || uid(),
+      name: (v.name || '').trim(),
+      qty: v.qty || 0,
+      unit: v.qty && v.unit ? v.unit : '',
+      price: v.price,
+    })),
+    active: input.active !== false,
+    createdAt: existing ? existing.createdAt : now,
+    updatedAt: now,
+    lastUsedAt: existing ? existing.lastUsedAt || null : null,
+    useCount: existing ? existing.useCount || 0 : 0,
+  };
+  // quantity and unit must agree for each variant
+  for (const v of product.variants) {
+    if (v.unit && !UNITS[v.unit]) v.unit = '';
+  }
+  const errors = validateProduct(product);
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, product };
+}
+
+// ---- CRUD (persisted) ------------------------------------------------------
+
+let cache = null;
+const listeners = new Set();
+
+export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+function notify() { listeners.forEach((fn) => fn(cache)); }
+
+export async function loadProducts() {
+  cache = (await storage.getAll('products')).sort(byName);
+  notify();
+  return cache;
+}
+
+export function getProducts() { return cache || []; }
+export function getProduct(id) { return getProducts().find((p) => p.id === id) || null; }
+const byName = (a, b) => a.name.localeCompare(b.name, 'te');
+
+export async function createProduct(input) {
+  const r = buildProduct(input);
+  if (!r.ok) return r;
+  await storage.put('products', r.product);
+  await loadProducts();
+  return r;
+}
+
+export async function updateProduct(id, input) {
+  const existing = getProduct(id) || (await storage.get('products', id));
+  if (!existing) return { ok: false, errors: ['వస్తువు దొరకలేదు'] };
+  const r = buildProduct(input, existing);
+  if (!r.ok) return r;
+  await storage.put('products', r.product);
+  await loadProducts();
+  return r;
+}
+
+export async function deleteProduct(id) {
+  await storage.remove('products', id);
+  await loadProducts();
+}
+
+/** Remember that a product was used (for the "recent" list). Never throws. */
+export async function touchProduct(id) {
+  try {
+    const p = getProduct(id);
+    if (!p) return;
+    const updated = { ...p, lastUsedAt: nowISO(), useCount: (p.useCount || 0) + 1 };
+    await storage.put('products', updated);
+    cache = cache.map((x) => (x.id === id ? updated : x));
+    notify();
+  } catch { /* usage stats are optional */ }
+}
+
+// ---- search ---------------------------------------------------------------
+
+export function allNames(p) {
+  return [p.nameTe, p.nameEn, p.name, ...(p.aliases || [])].filter(Boolean);
+}
+
+/** Search active (or all) products by typed text; empty query returns everything. */
+export function searchProducts(products, query, { activeOnly = false } = {}) {
+  const list = activeOnly ? products.filter((p) => p.active) : products;
+  const q = normalizeText(query);
+  if (!q) return list;
+  const scored = [];
+  for (const p of list) {
+    const names = allNames(p).map(normalizeText);
+    let score = 0;
+    if (names.some((n) => n.includes(q))) score = 1;
+    else score = Math.max(...allNames(p).map((n) => phraseScore(q, n)));
+    if (score >= 0.6) scored.push([score, p]);
+  }
+  return scored.sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+}
+
+export function recentProducts(products, n = 6) {
+  return products
+    .filter((p) => p.active && p.lastUsedAt)
+    .sort((a, b) => (b.lastUsedAt > a.lastUsedAt ? 1 : -1))
+    .slice(0, n);
+}

@@ -1,0 +1,59 @@
+/* base.css — design tokens, reset, typography. System fonts only (works offline; Android ships Noto Sans Telugu). */
+
+:root {
+  --green: #14703f;
+  --green-dark: #0e5530;
+  --green-soft: #e3f3ea;
+  --orange: #b45309;
+  --orange-soft: #fff1dc;
+  --red: #b42318;
+  --red-soft: #fde8e6;
+  --bg: #f4f6f1;
+  --surface: #ffffff;
+  --text: #17201b;
+  --muted: #5a665f;
+  --line: #d6ddd7;
+  --radius: 16px;
+  --radius-sm: 12px;
+  --tap: 3rem;                 /* minimum touch target (~61px) */
+  --shadow: 0 2px 8px rgba(20, 40, 28, .12);
+  --nav-h: 3.8rem;
+  --font: "Noto Sans Telugu", "Nirmala UI", "Gautami", "Mandali", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  font-size: 16px;               /* base for rem; "ts-large"/"ts-xl" raise it for easier reading */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html.ts-large { font-size: 18px; }
+html.ts-xl { font-size: 20px; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;               /* Telugu glyphs need extra line height */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 1.15rem; line-height: 1.4; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+[hidden] { display: none !important; }
+
+:focus-visible { outline: 3px solid #1a5fd0; outline-offset: 2px; }
+
+.ico { display: inline-flex; width: 1.4rem; height: 1.4rem; flex: none; }
+.ico svg { width: 100%; height: 100%; }
+.flip svg, svg.flip { transform: none; }
+
+.loading { padding: 2rem; text-align: center; color: var(--muted); }
+.empty { padding: 1.5rem 1rem; text-align: center; color: var(--muted); }
