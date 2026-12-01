@@ -22,6 +22,7 @@ export const ICONS = {
   upload: svg('<path d="M12 16V4M7 8l5-5 5 5M4 20h16"/>'),
   share: svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
   cart: svg('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 3.5h3l2.4 11.5h10.4l2-8.5H6.4"/>'),
+  note: svg('<path d="M5 3.5h11l3 3v14H5v-17z"/><path d="M15.5 3.5v4h3.5M8.5 11.5h7M8.5 15h7"/>'),
   minus: svg('<path d="M5 12h14"/>'),
   history: svg('<path d="M3 12a9 9 0 109-9 9 9 0 00-6.5 2.8L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),

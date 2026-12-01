@@ -4,11 +4,13 @@ import * as storage from './storage.js';
 import * as products from './products.js';
 import * as billing from './billing.js';
 import * as restock from './restock.js';
+import * as notes from './notes.js';
 import { h, icon, clear, btn, toast } from './ui.js';
 import { renderProducts } from './views/products-view.js';
 import { renderCalculator } from './views/calculator-view.js';
 import { renderBill } from './views/bill-view.js';
 import { renderRestock } from './views/restock-view.js';
+import { openNotes } from './views/notes-view.js';
 import { renderSettings, applyTextSize, backupAgeDays } from './views/settings-view.js';
 
 const TABS = [
@@ -42,7 +44,11 @@ function go(id) {
   clear(headerLeft);
   clear(headerRight);
   if (isSettings) headerLeft.append(h('button', { class: 'icon-btn light', 'aria-label': 'వెనక్కి', onclick: () => go(previous) }, icon('back')));
-  else headerRight.append(h('button', { class: 'icon-btn light', 'aria-label': 'సెట్టింగ్స్, బ్యాకప్', onclick: () => go('settings') }, icon('gear')));
+  else {
+    // notes live in the header (not a 5th bottom tab, which would crowd the bar)
+    headerLeft.append(h('button', { class: 'icon-btn light', 'aria-label': 'నోట్స్', onclick: openNotes }, icon('note')));
+    headerRight.append(h('button', { class: 'icon-btn light', 'aria-label': 'సెట్టింగ్స్, బ్యాకప్', onclick: () => go('settings') }, icon('gear')));
+  }
 
   document.body.dataset.screen = id;
   try {
@@ -113,6 +119,7 @@ async function start() {
   await products.loadProducts();
   await billing.loadActiveBill();
   await restock.loadRestock();
+  await notes.loadNotes();
   applyTextSize(await storage.getSetting('textSize', 'normal'));
   // ask the browser not to evict our data when the phone is low on space
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
