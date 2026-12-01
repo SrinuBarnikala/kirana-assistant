@@ -5,6 +5,7 @@ A simple, offline-first mobile web app (PWA) for small Indian kirana shops, with
 - **Products & prices** – items sold by the kilo, litre, piece, fixed-price packet, or in several package sizes that each keep their own price.
 - **Two-way calculator** – ₹ → quantity (₹40 of toor dal = 250 g) and quantity → ₹.
 - **Customer billing** – pick items from a list, enter a quantity *or* an amount in rupees (with quick-pick buttons), live totals, and a payment panel that shows the change to return.
+- **Restock list (కొనుగోలు tab)** – register items that are about to run out (urad dal 5 kg, soaps 12, eggs 30 …). Each product can carry a **cost price** (కొన్న ధర, optional) next to its selling price. The list shows what you have to **pay** (cost prices), what the stock is **worth** (selling prices) and the **profit**. Cost prices are used *only* here; bills, the calculator and the list bill always use selling prices. Items with no cost price are flagged and left out of the totals. Things bought in **bundles** (surf ×12, milk box ×22) get a bundle size and the cost price is the price of one bundle; you can then register "3 bundles" or "5 single packets" and the cost is exact. Selling stays per packet. While shopping, tick each item as bought (totals show *bought* vs *still to pay*), and if the wholesaler's price today differs, enter the actual price for that row; the app shows the change (↑ dearer / ↓ cheaper) and asks whether to save it as the new cost price.
 - **Bill history** – finished bills are saved and can be reviewed.
 - **Backup & restore** – export everything to a JSON file (share it on WhatsApp) and restore it on a new phone, with a safety snapshot and "undo restore".
 - **Offline, private** – all data stays on the device (IndexedDB). No backend, no accounts, no tracking.
@@ -18,8 +19,8 @@ All money is handled as integer paise and quantities as scaled integers, so ther
 index.html  manifest.json  sw.js
 netlify.toml  vercel.json            hosting headers (optional)
 css/    base · layout · components · responsive
-js/     app · storage · products · pricing · calculator · billing · backup · utils · ui · icons
-        views/  products-view · calculator-view · bill-view · settings-view
+js/     app · storage · products · pricing · calculator · billing · restock · backup · utils · ui · icons
+        views/  products-view · calculator-view · bill-view · restock-view · settings-view
 assets/icons/                        PWA icons
 tests/                               node:test suites (+ mobile-frame.html phone-size preview helper)
 tools/make-icons.py                  dev-only icon generator (needs Pillow)

@@ -155,23 +155,24 @@ export function productSubtitle(p) {
   return rateLabel(p) + extra;
 }
 
-export function productRow(p, onClick) {
+export function productRow(p, onClick, sub = null) {
   return h('button', { type: 'button', class: 'row', onclick: onClick },
     h('span', { class: 'row-main' },
       h('span', { class: 'row-title' }, p.name),
       p.nameEn && p.nameEn !== p.name ? h('span', { class: 'row-sub' }, p.nameEn) : null),
-    h('span', { class: 'row-price' }, productSubtitle(p)));
+    h('span', { class: 'row-price' }, sub != null ? sub : productSubtitle(p)));
 }
 
 /**
  * Pick a registered product. Resolves with the product, or null if cancelled.
  * `suggested` ids are shown first.
  */
-export function pickProduct({ title = 'వస్తువు ఎంచుకోండి', suggested = [] } = {}) {
+export function pickProduct({ title = 'వస్తువు ఎంచుకోండి', suggested = [], subtitle = null } = {}) {
   return new Promise((resolve) => {
     let picked = null;
     const list = h('div', { class: 'list' });
     const all = products.getProducts().filter((p) => p.active);
+    const row = (p) => productRow(p, () => choose(p), subtitle ? subtitle(p) : null);   // `subtitle` lets a screen show another price
 
     const render = () => {
       clear(list);
@@ -181,13 +182,13 @@ export function pickProduct({ title = 'వస్తువు ఎంచుకో�
         const rec = products.recentProducts(all).filter((p) => !sug.includes(p));
         const rest = all.filter((p) => !sug.includes(p) && !rec.includes(p));
         if (sug.length) list.append(h('div', { class: 'list-label' }, 'బహుశా ఇవి'));
-        sug.forEach((p) => list.append(productRow(p, () => choose(p))));
+        sug.forEach((p) => list.append(row(p)));
         if (rec.length) list.append(h('div', { class: 'list-label' }, 'ఇటీవల వాడినవి'));
-        rec.forEach((p) => list.append(productRow(p, () => choose(p))));
+        rec.forEach((p) => list.append(row(p)));
         if (rest.length && (sug.length || rec.length)) list.append(h('div', { class: 'list-label' }, 'అన్ని వస్తువులు'));
         items = rest;
       }
-      items.forEach((p) => list.append(productRow(p, () => choose(p))));
+      items.forEach((p) => list.append(row(p)));
       if (!list.children.length) list.append(h('p', { class: 'empty' }, all.length ? 'ఏ వస్తువూ దొరకలేదు' : 'ముందు "వస్తువులు" లో వస్తువులను జోడించండి'));
     };
     const choose = (p) => { picked = p; sheet.close(); };
@@ -200,11 +201,11 @@ export function pickProduct({ title = 'వస్తువు ఎంచుకో�
 }
 
 /** Chips for selecting a variant (or "by weight" for rate products). */
-export function variantChips(product, selectedId, onSelect, { allowRate = false, rateText = '' } = {}) {
+export function variantChips(product, selectedId, onSelect, { allowRate = false, rateText = '', priceOf = (v) => formatMoney(v.price) } = {}) {
   const chips = [];
   if (allowRate) chips.push(chip(rateText || 'కొలత ప్రకారం', selectedId == null, () => onSelect(null)));
   for (const v of product.variants) {
-    chips.push(chip(`${variantLabel(v)} · ${formatMoney(v.price)}`, selectedId === v.id, () => onSelect(v.id)));
+    chips.push(chip(`${variantLabel(v)} · ${priceOf(v)}`, selectedId === v.id, () => onSelect(v.id)));
   }
   return h('div', { class: 'chips' }, chips);
 }

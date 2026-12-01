@@ -2,15 +2,23 @@
 
 import * as storage from './storage.js';
 import { uid, nowISO, normalizeText, phraseScore } from './utils.js';
-import { PRICING_TYPES, UNITS, baseUnitFor } from './pricing.js';
+import { PRICING_TYPES, UNITS, baseUnitFor, validBundleSize } from './pricing.js';
 
 const BASE_QTY = { weight: 1000000, volume: 1000000, piece: 1000, fixed: 1000, variants: 1000 };
 
 /**
  * Product shape (all prices in paise, quantities in base units — see pricing.js):
- * { id, name, nameTe, nameEn, aliases[], pricing, basePrice, baseQty, baseUnit,
- *   variants:[{id,name,qty,unit,price}], active, createdAt, updatedAt, lastUsedAt, useCount }
+ * { id, name, nameTe, nameEn, aliases[], pricing, basePrice, costPrice?, baseQty, baseUnit,
+ *   variants:[{id,name,qty,unit,price,costPrice?}], active, createdAt, updatedAt, lastUsedAt, useCount }
+ * basePrice / price = SELLING price (bills, calculator). costPrice = what the shop pays (restock list only);
+ * optional (null/absent = not entered), same unit as the selling price.
+ * bundleSize / bundleName (optional, on piece/fixed products and on variants): the item is BOUGHT in bundles of
+ * that many packets (surf ×12); costPrice is then the price of one bundle. Selling is still per packet.
  */
+
+const validCost = (c) => c == null || (Number.isInteger(c) && c > 0);
+const validBundle = (n) => n == null || validBundleSize(n);
+const COUNTED = ['piece', 'fixed'];
 
 /** Returns a list of problems (Telugu messages). Empty list = valid. Used for forms AND restore validation. */
 export function validateProduct(p) {
@@ -26,6 +34,8 @@ export function validateProduct(p) {
   if (p.pricing !== 'variants') {
     if (!Number.isInteger(p.basePrice) || p.basePrice <= 0) errors.push('ధర రాయండి');
     if (!Number.isInteger(p.baseQty) || p.baseQty <= 0) errors.push('కొలత సరిగా లేదు');
+    if (!validCost(p.costPrice)) errors.push('కొన్న ధర సరిగా లేదు');
+    if (!validBundle(p.bundleSize)) errors.push('బండిల్ సంఖ్య సరిగా లేదు');
   } else if (p.variants.length === 0) {
     errors.push('కనీసం ఒక సైజు/ప్యాకెట్ జోడించండి');
   }
@@ -34,6 +44,8 @@ export function validateProduct(p) {
     if (!v || typeof v.id !== 'string' || !v.id || seen.has(v.id)) { errors.push('సైజు సరిగా లేదు'); continue; }
     seen.add(v.id);
     if (!Number.isInteger(v.price) || v.price <= 0) errors.push('ప్రతి సైజుకు ధర రాయండి');
+    if (!validCost(v.costPrice)) errors.push('సైజు కొన్న ధర సరిగా లేదు');
+    if (!validBundle(v.bundleSize)) errors.push('సైజు బండిల్ సంఖ్య సరిగా లేదు');
     if (v.unit != null && v.unit !== '' && !UNITS[v.unit]) errors.push('సైజు యూనిట్ సరిగా లేదు');
     if (v.qty != null && v.qty !== 0 && (!Number.isInteger(v.qty) || v.qty < 0)) errors.push('సైజు పరిమాణం సరిగా లేదు');
   }
@@ -43,7 +55,7 @@ export function validateProduct(p) {
 
 /**
  * Turn form input into a complete product. `existing` keeps id/createdAt/usage stats.
- * input: { nameTe, nameEn, aliases (array or comma string), pricing, price (paise), variants[], active }
+ * input: { nameTe, nameEn, aliases (array or comma string), pricing, price (paise), costPrice (paise, optional), bundleSize, bundleName, variants[], active }
  * returns { ok, product } or { ok:false, errors }
  */
 export function buildProduct(input, existing = null) {
@@ -60,6 +72,9 @@ export function buildProduct(input, existing = null) {
     aliases: [...new Set(aliases)],
     pricing,
     basePrice: pricing === 'variants' ? 0 : input.price,
+    costPrice: pricing === 'variants' ? null : (input.costPrice || null),
+    bundleSize: COUNTED.includes(pricing) ? (input.bundleSize || null) : null,     // only counted items come in bundles
+    bundleName: COUNTED.includes(pricing) ? String(input.bundleName || '').trim() : '',
     baseQty: BASE_QTY[pricing] || 1000,
     baseUnit: baseUnitFor(pricing),
     variants: (input.variants || []).map((v) => ({
@@ -68,6 +83,9 @@ export function buildProduct(input, existing = null) {
       qty: v.qty || 0,
       unit: v.qty && v.unit ? v.unit : '',
       price: v.price,
+      costPrice: v.costPrice || null,
+      bundleSize: v.bundleSize || null,
+      bundleName: v.bundleSize ? String(v.bundleName || '').trim() : '',
     })),
     active: input.active !== false,
     createdAt: existing ? existing.createdAt : now,
@@ -118,6 +136,29 @@ export async function updateProduct(id, input) {
   await storage.put('products', r.product);
   await loadProducts();
   return r;
+}
+
+/**
+ * Set the registered cost price of a product (or of one of its sizes) - used when the wholesaler's
+ * price has really changed. Selling prices are never touched. Returns { ok } or { ok:false, errors }.
+ */
+export async function setCostPrice(id, variantId, paise) {
+  const existing = getProduct(id) || (await storage.get('products', id));
+  if (!existing) return { ok: false, errors: ['వస్తువు దొరకలేదు'] };
+  if (!Number.isInteger(paise) || paise <= 0) return { ok: false, errors: ['కొన్న ధర సరిగా లేదు'] };
+  const next = { ...existing, updatedAt: nowISO() };
+  if (variantId) {
+    if (!existing.variants.some((v) => v.id === variantId)) return { ok: false, errors: ['సైజు దొరకలేదు'] };
+    next.variants = existing.variants.map((v) => (v.id === variantId ? { ...v, costPrice: paise } : v));
+  } else {
+    if (existing.pricing === 'variants') return { ok: false, errors: ['సైజు ఎంచుకోండి'] };
+    next.costPrice = paise;
+  }
+  const errors = validateProduct(next);
+  if (errors.length) return { ok: false, errors };
+  await storage.put('products', next);
+  await loadProducts();
+  return { ok: true, product: next };
 }
 
 export async function deleteProduct(id) {

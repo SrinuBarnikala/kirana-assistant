@@ -237,6 +237,98 @@ export function billTotal(lines) {
   return lines.reduce((s, l) => s + l.total, 0);
 }
 
+// ---- restock list (items to BUY): cost price in, selling price for comparison ------------------
+//
+// Two prices per product, never mixed up:
+//   selling price (basePrice / variant.price)  -> customer bills, calculator, list bill
+//   cost price    (costPrice / variant.costPrice) -> ONLY the restock list below
+// costPrice is optional; it has the same unit as the selling price (₹ per kg, per piece, per packet) —
+// EXCEPT when a BUNDLE is registered (surf ×12, milk box ×22): then costPrice is the price of ONE BUNDLE.
+// The bundle price is stored as typed (₹1300 for 12), never divided into a per-packet price, so no
+// paisa is lost to rounding. Only counted things (piece / fixed products and their sizes) can be bundled.
+export const DEFAULT_BUNDLE_NAME = 'బండిల్';
+export const MAX_BUNDLE = 1000;
+export const validBundleSize = (n) => Number.isInteger(n) && n >= 2 && n <= MAX_BUNDLE;
+
+/** { size, name } when this product / size is bought in bundles, else null. */
+export function bundleOf(product, variantId = null) {
+  if (!product) return null;
+  const v = variantId ? findVariant(product, variantId) : null;
+  const src = v || (product.pricing === 'piece' || product.pricing === 'fixed' ? product : null);
+  if (!src || !validBundleSize(src.bundleSize)) return null;
+  return { size: src.bundleSize, name: String(src.bundleName || '').trim() || DEFAULT_BUNDLE_NAME };
+}
+
+/** Cost price (paise) of a product / variant, or null when the shopkeeper has not entered one. */
+export function costPriceOf(product, variantId = null) {
+  if (!product) return null;
+  const v = variantId ? findVariant(product, variantId) : null;
+  const c = v ? v.costPrice : product.costPrice;
+  return Number.isInteger(c) && c > 0 ? c : null;
+}
+
+/** "కొన్న ధర ₹135/కిలో" style label for the product picker of the restock list. */
+export function costRateLabel(product) {
+  if (!product) return '';
+  if (product.pricing === 'variants') {
+    const have = product.variants.filter((v) => costPriceOf(product, v.id)).length;
+    return have === product.variants.length ? `${have} సైజుల కొన్న ధరలు ఉన్నాయి` : `${product.variants.length - have} సైజులకు కొన్న ధర లేదు`;
+  }
+  const c = costPriceOf(product);
+  if (!c) return 'కొన్న ధర లేదు';
+  const b = bundleOf(product);
+  if (b) return `కొన్న ధర ${formatMoney(c)}/${b.name} (${b.size})`;
+  const unit = product.pricing === 'weight' ? `/${UNITS.kg.te}` : product.pricing === 'volume' ? `/${UNITS.l.te}` : product.pricing === 'piece' ? `/${UNITS.pc.te}` : '';
+  return `కొన్న ధర ${formatMoney(c)}${unit}`;
+}
+
+/**
+ * One restock line. The quantity is priced twice from the REGISTERED product:
+ *   total      = at the SELLING price (what the stock is worth to the shop)
+ *   costTotal  = at the COST price    (what the shopkeeper has to pay)
+ *   profit     = total - costTotal    (null when no cost price is registered)
+ * Same input as buildLine; returns { ok:true, line } or { ok:false, error }.
+ */
+export function restockLine(product, sel) {
+  const r = buildLine(product, sel);
+  if (!r.ok) return r;
+  const cost = costPriceOf(product, r.line.variantId);
+  const bundle = bundleOf(product, r.line.variantId);
+  if (bundle && r.line.qty % 1000 !== 0) return { ok: false, error: 'integer' };     // whole packets only
+  // costUnitPrice = the cost price as registered: per packet/kg/…, or per BUNDLE when costBundleSize is set
+  const line = { ...r.line, costUnitPrice: cost, costBundleSize: bundle ? bundle.size : null, costBundleName: bundle ? bundle.name : null, costTotal: null, profit: null };
+  if (cost) {
+    line.costTotal = roundDiv(cost * line.qty, bundle ? bundle.size * 1000 : line.per);   // exact for whole bundles
+    line.profit = line.total - line.costTotal;
+  }
+  return { ok: true, line };
+}
+
+/** How the cost was worked out: "5 కిలో @ ₹135/కిలో", "3 పీస్ × ₹36", "3 బండిల్ × ₹1,300 = 36 ప్యాకెట్లు". */
+export function restockDetail(line) {
+  if (!line.costBundleSize) return lineDetail({ ...line, unitPrice: line.costUnitPrice });
+  const size = line.costBundleSize, units = line.qty / 1000;
+  const bundles = Math.floor(units / size), loose = units - bundles * size;
+  const noun = 'ప్యాకెట్లు';                       // things bought in bundles are packets
+  const parts = [];
+  if (bundles) parts.push(`${bundles} ${line.costBundleName} × ${formatMoney(line.costUnitPrice)}`);
+  if (loose) parts.push(`${loose} ${bundles ? 'వేరుగా' : 'ఒక్కోటి'}`);
+  return `${parts.join(' + ')}${bundles && !loose ? '' : ` (${line.costBundleName}‌లో ${size})`} = ${units} ${noun}`;
+}
+
+/**
+ * Totals of a restock list. Lines WITHOUT a cost price are left out of all three sums
+ * (so that worth − pay = profit always holds) and are counted in `missing` instead.
+ */
+export function restockTotals(lines) {
+  let pay = 0, worth = 0, missing = 0;
+  for (const l of lines) {
+    if (l.costTotal == null) { missing += 1; continue; }
+    pay += l.costTotal; worth += l.total;
+  }
+  return { pay, worth, profit: worth - pay, missing, counted: lines.length - missing };
+}
+
 // ---- payment ---------------------------------------------------------------
 
 /**

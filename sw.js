@@ -9,7 +9,7 @@
  *
  * To force a clean cache after a deployment, bump CACHE_VERSION.
  */
-const CACHE_VERSION = 'v1.1.1';
+const CACHE_VERSION = 'v1.4.0';
 const CACHE = `kirana-${CACHE_VERSION}`;
 
 const SHELL = [
@@ -28,11 +28,13 @@ const SHELL = [
   'js/calculator.js',
   'js/billing.js',
   'js/backup.js',
+  'js/restock.js',
   'js/icons.js',
   'js/ui.js',
   'js/views/products-view.js',
   'js/views/calculator-view.js',
   'js/views/bill-view.js',
+  'js/views/restock-view.js',
   'js/views/settings-view.js',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',

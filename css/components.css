@@ -341,3 +341,33 @@
 .history-btn { width: auto; padding-left: .8rem; padding-right: .8rem; font-size: .9rem; }
 .action-row .btn-primary { white-space: nowrap; }
 .history-btn { padding-left: .7rem; padding-right: .7rem; font-size: .88rem; white-space: nowrap; }
+
+/* ---- restock list (కొనుగోలు): pay = cost price, worth = selling price, profit ---- */
+.rs-sub { color: var(--muted); font-size: .85rem; }
+.rs-good { color: var(--green-dark); font-weight: 700; }
+.rs-bad { color: var(--red); font-weight: 700; }
+.rs-summary { gap: .3rem; }
+.rs-summary[hidden] { display: none; }
+.rs-stats { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: .5rem; align-items: end; }
+.rs-stat { min-width: 0; }
+.rs-val { font-size: 1.15rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rs-pay { font-size: 1.6rem; }
+.rs-warn { font-size: .85rem; font-weight: 600; color: #7a3a06; background: var(--orange-soft); border-radius: 8px; padding: .25rem .5rem; }
+.calc-result .rs-good, .calc-result .rs-bad { color: inherit; }
+
+/* ---- restock: ticking items off while shopping ---- */
+.rs-item { grid-template-columns: auto 1fr auto auto; grid-template-areas: "check main total actions"; padding-left: .5rem; }
+.rs-check, .rs-check-gap { grid-area: check; width: 2.6rem; height: 2.6rem; }
+.rs-check { border: 2.5px solid var(--green); border-radius: 50%; background: var(--surface); color: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
+.rs-check .ico { width: 1.5rem; height: 1.5rem; }
+.rs-check.on { background: var(--green); }
+.rs-item.bought { background: var(--green-soft); }
+.rs-item.bought .item-title, .rs-item.bought .item-detail, .rs-item.bought .rs-sub { opacity: .7; }
+.rs-item.bought .item-title { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.rs-hint { color: var(--muted); font-size: .85rem; margin: 0 0 .4rem; }
+.rs-head-actions { display: flex; gap: .2rem; }
+.rs-change { font-size: .88rem; font-weight: 700; }
+.rs-change.up { color: var(--red); }
+.rs-change.down { color: var(--green-dark); }
+.rs-progress { font-size: .9rem; font-weight: 700; color: var(--green-dark); background: var(--green-soft); border-radius: 8px; padding: .25rem .5rem; }
+.rs-progress.done { background: var(--green); color: #fff; }

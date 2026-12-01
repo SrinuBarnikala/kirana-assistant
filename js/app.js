@@ -3,16 +3,19 @@
 import * as storage from './storage.js';
 import * as products from './products.js';
 import * as billing from './billing.js';
+import * as restock from './restock.js';
 import { h, icon, clear, btn, toast } from './ui.js';
 import { renderProducts } from './views/products-view.js';
 import { renderCalculator } from './views/calculator-view.js';
 import { renderBill } from './views/bill-view.js';
+import { renderRestock } from './views/restock-view.js';
 import { renderSettings, applyTextSize, backupAgeDays } from './views/settings-view.js';
 
 const TABS = [
   { id: 'products', label: 'వస్తువులు', ico: 'products', title: 'వస్తువులు', render: renderProducts },
   { id: 'calc', label: 'లెక్కలు', ico: 'calc', title: 'లెక్కలు', render: renderCalculator },
   { id: 'bill', label: 'బిల్లు', ico: 'bill', title: 'కస్టమర్ బిల్లు', render: renderBill },
+  { id: 'restock', label: 'కొనుగోలు', ico: 'cart', title: 'కొనాల్సిన లిస్ట్', render: renderRestock },
 ];
 
 const viewEl = document.getElementById('view');
@@ -22,7 +25,7 @@ const headerLeft = document.getElementById('header-left');
 const headerRight = document.getElementById('header-right');
 const bannerEl = document.getElementById('banner');
 
-let current = null;      // 'products' | 'calc' | 'bill' | 'settings'
+let current = null;      // 'products' | 'calc' | 'bill' | 'restock' | 'settings'
 let previous = 'bill';
 let cleanup = null;
 
@@ -109,6 +112,7 @@ async function start() {
   }
   await products.loadProducts();
   await billing.loadActiveBill();
+  await restock.loadRestock();
   applyTextSize(await storage.getSetting('textSize', 'normal'));
   // ask the browser not to evict our data when the phone is low on space
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
